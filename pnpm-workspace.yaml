@@ -1,7 +1,7 @@
 configDependencies:
-  pnpm-plugin-nice-move: 0.3.6+sha512-r29ZIK+qcmhe98Jv8hchUBCGnM37P73iDLlHGEZGzM00e9SGYYMaJ6qLeeUer1zakblBzIAbsn2F2IiF8UoZWQ==
+  pnpm-plugin-nice-move: ^0.3.9
 
-trustPolicyExclude:
-  - semver@6.3.1
+minimumReleaseAgeExclude:
+  - ava@8.1.0
 
 shamefullyHoist: true
