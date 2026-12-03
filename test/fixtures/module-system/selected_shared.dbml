@@ -1,0 +1,7 @@
+reuse {
+  table auth.users
+  enum auth.status
+  tablepartial common_fields
+  note auth_note
+  tablegroup auth_sessions
+} from './base'

@@ -1,7 +1,8 @@
-import { Parser } from '@dbml/core';
-import { ast2dbml } from './lib.mjs';
+import { Parser, type Database } from '@dbml/core';
+import type { AstPath } from 'prettier';
+import { ast2dbml } from './lib.mts';
 
-export { ast2dbml, createProject, normalize } from './lib.mjs';
+export { ast2dbml, normalize } from './lib.mts';
 
 const name = 'dbml';
 
@@ -18,14 +19,14 @@ export const languages = [
 export const parsers = {
   [name]: {
     astFormat: name,
-    parse: (data) => new Parser().parse(data, 'dbmlv2'),
+    parse: (data: string) => new Parser().parse(data, 'dbmlv2'),
   },
 };
 
 export const printers = {
   [name]: {
-    print: (path) => {
-      const ast = path.getValue();
+    print: (path: AstPath<Database>) => {
+      const ast = path.node;
 
       return ast2dbml(ast);
     },

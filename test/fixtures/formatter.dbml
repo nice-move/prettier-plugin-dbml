@@ -1,0 +1,452 @@
+---
+title: E-commerce database
+owner: data-team
+updated: 2026-10-12
+description: "DBML syntax coverage"
+project: 'prettier-plugin-dbml'
+---
+
+// Core DBML syntax and enrichment/visualization syntax.
+
+/*
+  Multi-line comment syntax.
+*/
+
+Project project_name {
+  database_type: 'PostgreSQL'
+  Note: '''
+    Project description \
+    with multiple lines.
+    Escaped backslash: \\
+  '''
+}
+
+Enum v2.job_status as JobStatus {
+  created [note: 'Waiting to be processed']
+  running
+  done
+  failure
+}
+
+Enum grade {
+  "A+"
+  "A"
+  "A-"
+  "Not Yet Set"
+}
+
+Enum Status {
+  active
+  inactive
+  pending
+}
+
+TablePartial base_template [headerColor: #ff0000] {
+  id integer [pk, not null, increment]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+}
+
+TablePartial soft_delete_template {
+  delete_status boolean [not null]
+  deleted_at timestamp [default: `now()`]
+}
+
+TablePartial email_index {
+  email varchar [unique]
+
+  indexes {
+    email [unique]
+  }
+}
+
+TablePartial first_value_template {
+  shared_value varchar
+}
+
+TablePartial last_value_template {
+  shared_value text
+}
+
+Table core.users as U [owner: 'data-team', sla_hours: 24, pii: true, team: "core", adjustment: -1] {
+  ~base_template
+  ~email_index
+  ~soft_delete_template
+  name varchar [not null, note: 'Full name', classification: 'confidential']
+  country_code varchar(2)
+  status JobStatus
+  status_v2 v2.job_status
+  rating decimal(1, 2) [
+    default: 3.14,
+    check: `rating >= 0`,
+    check: `rating <= 5`
+  ]
+  enabled boolean [default: false]
+  source varchar [default: 'direct']
+  external_id integer [default: null]
+  legacy_code "double precision" [null]
+
+  checks {
+    `rating <= 5` [name: 'rating-maximum']
+  }
+
+  indexes {
+    created_at [name: 'created-at-index', note: 'Creation time']
+    (created_at [desc])
+    (email [asc], created_at [desc])
+    (`lower(name)`) [unique]
+    (`lower(name)` [desc])
+    (id, created_at)
+  }
+
+  Note {
+    'Stores user data'
+  }
+}
+
+Table partial_conflict_resolution {
+  ~first_value_template
+  ~last_value_template
+  shared_value boolean
+}
+
+Table blogging.posts {
+  id integer [primary key]
+  user_id integer [ref: > U.id]
+  editor_id integer
+  optional_user_id integer
+  optional_editor_id integer
+  reviewer_id integer
+  title varchar [not null]
+  body text
+  published boolean [default: false]
+
+  indexes {
+    (id, user_id)
+    (title, user_id) [unique]
+    user_id [type: hash]
+    id [type: btree]
+    (`lower(title)`)
+    (title, `lower(title)`)
+  }
+
+  Note: 'Blog posts'
+
+  records (id, title, published) {
+    1, 'First post', true
+    2, 'Second post', false
+  }
+}
+
+Table multi_refs {
+  id integer [pk]
+  target_id integer [ref: > blogging.posts.id, ref: > books.id]
+}
+
+Table user_infos {
+  user_id integer [pk]
+  biography text
+}
+
+Table merchant_periods {
+  merchant_id integer
+  country_code varchar(2)
+  period date
+
+  indexes {
+    (merchant_id, country_code) [pk]
+  }
+}
+
+Table merchants {
+  id integer
+  country_code varchar(2)
+
+  indexes {
+    (id, country_code) [pk]
+  }
+}
+
+Table authors {
+  id integer [pk]
+  name varchar
+}
+
+Table books {
+  id integer [pk]
+  title varchar
+}
+
+Table book_authors {
+  author_id integer [ref: > authors.id]
+  book_id integer [ref: > books.id]
+
+  indexes {
+    (author_id, book_id) [pk]
+  }
+}
+
+Table "User Profile" as profile {
+  "display name" varchar
+}
+
+Ref post_editor: core.users.id < blogging.posts.editor_id [
+  delete: cascade,
+  update: no action,
+  inactive,
+  note: 'Post editor',
+  color: #79AD51,
+  owner: 'data-team'
+]
+Ref: core.users.id<blogging.posts.reviewer_id
+
+Ref user_info {
+  core.users.id - user_infos.user_id [delete: cascade]
+}
+
+Ref: blogging.posts.optional_user_id >? core.users.id [inactive]
+Ref: blogging.posts.optional_editor_id ?> core.users.id [inactive]
+
+Ref: merchant_periods.(merchant_id, country_code) > merchants.(id, country_code)
+
+Ref: authors.id <> books.id
+
+Metadata Table core.users {
+  owner: 'analytics'
+  retention_days: 365
+  pii: false
+  brand_color: #3498DB
+}
+
+Metadata Column core.users.email {
+  masking: 'partial'
+  reviewed: true
+}
+
+Metadata Ref post_editor {
+  critical: true
+  weight: 0.75
+}
+
+Table records_demo {
+  id integer [pk]
+  name varchar
+  age integer
+  status Status
+  created_at timestamp
+  amount decimal
+  enabled boolean
+  expression integer
+  nullable_value integer
+  empty_value varchar
+}
+
+Records records_demo(id, name, age, status, created_at, amount, enabled, expression, nullable_value, empty_value) {
+  1, 'Alice', 30, Status.active, '2024-01-15 10:30:00', 3.14, true, `1 + 2 * 3`, null, 'Escape\'s sequence'
+  2, 'Bob', null, 'inactive', '2024-01-15', -100, false, `now()`, , ''
+  3, 'Charlie', 42, Status.pending, '2024-01-15T10:30:00.000+07:00', 1.5e10, 'Y', `uuid_generate_v4()`, 0, 'Example'
+}
+
+Table boolean_records {
+  true_value boolean
+  false_value boolean
+  quoted_true boolean
+  quoted_false boolean
+  yes_value boolean
+  no_value boolean
+  t_value boolean
+  f_value boolean
+  one_value boolean
+  zero_value boolean
+  quoted_one boolean
+  quoted_zero boolean
+}
+
+Records boolean_records(true_value, false_value, quoted_true, quoted_false, yes_value, no_value, t_value, f_value, one_value, zero_value, quoted_one, quoted_zero) {
+  true, false, 'true', 'false', 'Y', 'N', 'T', 'F', 1, 0, '1', '0'
+}
+
+Table example_records_inside {
+  id integer [pk]
+  name varchar
+
+  records [example] {
+    1, 'Alice'
+    2, 'Bob'
+  }
+}
+
+Table example_records_outside {
+  id integer [pk]
+  name varchar
+}
+
+Records example_records_outside(id, name) [example] {
+  1, 'Alice'
+  2, 'Bob'
+}
+
+Table comments {
+  id integer [pk]
+  user_id integer [ref: > core.users.id]
+  post_id integer [ref: > blogging.posts.id]
+  title varchar
+
+  records {
+    1, 1, 1, 'First comment'
+  }
+}
+
+Table raw_orders {
+  id integer [pk]
+  amount decimal
+}
+
+Table raw_payments {
+  id integer [pk]
+  order_id integer
+}
+
+Table stg_orders {
+  id integer [pk]
+  amount decimal
+  revenue decimal
+}
+
+Table report_revenue {
+  id integer [pk]
+  total decimal
+}
+
+Table fct_orders [dep: <- stg_orders] {
+  id integer [pk]
+  revenue decimal [dep: -> report_revenue.total]
+}
+
+Table raw_events {
+  id integer [pk]
+  payload json
+}
+
+Table stg_events {
+  id integer [pk]
+  payload json
+}
+
+Table raw_customers {
+  id integer [pk]
+}
+
+Table stg_customers {
+  id integer [pk]
+}
+
+Table action_parent {
+  id integer [pk]
+  optional_left_lt_id integer
+  optional_left_lt_reverse_id integer
+  optional_left_one_to_one_reverse_id integer
+  optional_left_many_id integer
+  optional_left_many_reverse_id integer
+}
+
+Table action_child {
+  restrict_id integer
+  default_id integer
+  optional_one_to_one_id integer
+  optional_right_lt_id integer
+  optional_right_lt_reverse_id integer
+  optional_right_one_to_one_reverse_id integer
+  optional_right_many_id integer
+  optional_right_many_reverse_id integer
+}
+
+Ref action_restrict: action_parent.id < action_child.restrict_id [delete: restrict, update: set null]
+Ref action_default: action_parent.id < action_child.default_id [delete: set default, update: restrict]
+Ref {
+  action_parent.id -? action_child.optional_one_to_one_id [delete: set null]
+}
+Ref: action_parent.optional_left_lt_id <? action_child.optional_right_lt_id
+Ref: action_parent.optional_left_lt_reverse_id ?< action_child.optional_right_lt_reverse_id
+Ref: action_parent.optional_left_one_to_one_reverse_id ?- action_child.optional_right_one_to_one_reverse_id
+Ref: action_parent.optional_left_many_id <>? action_child.optional_right_many_id
+Ref: action_parent.optional_left_many_reverse_id ?<> action_child.optional_right_many_reverse_id
+
+Dep: raw_events.payload -> stg_events [note: 'Expand event payload']
+Dep: stg_customers <- raw_customers
+Dep: stg_orders -> report_revenue.total
+
+Dep order_staging [color: #79AD51, owner: 'data-team'] {
+  raw_orders -> stg_orders
+  stg_orders <- raw_payments
+
+  note: 'Join orders with payments'
+  materialized: 'table'
+  query: '''
+    select order_id, amount
+    from raw_orders
+  '''
+}
+
+Dep order_revenue {
+  raw_orders.amount -> stg_orders.revenue
+}
+
+Metadata Dep order_staging {
+  owner: 'analytics'
+  priority: 2
+  enabled: TRUE
+}
+
+TableGroup e_commerce [color: #3498DB, team: 'growth'] {
+  core.users
+  blogging.posts
+
+  Note: 'Tables related to e-commerce'
+}
+
+tablegroup publishing [note: 'Publishing tables', color: #abc] {
+  authors
+  books
+}
+
+Metadata TableGroup e_commerce {
+  reviewed: true
+}
+
+Note reminder [color: #F4D03F, author: 'docs'] {
+  'Review the schema'
+}
+
+Note no_color [color: none] {
+  'Floating note without a background'
+}
+
+Metadata Note reminder {
+  owner: 'documentation'
+}
+
+DiagramView full_view {
+  Tables { * }
+  Notes { * }
+  TableGroups { * }
+  Schemas { * }
+}
+
+DiagramView empty_view {
+}
+
+DiagramView sales_view {
+  Tables {
+    core.users
+    blogging.posts
+    books
+  }
+}
+
+DiagramView mixed_view {
+  Tables { * }
+  Notes { reminder }
+  TableGroups { e_commerce }
+  Schemas { core }
+}

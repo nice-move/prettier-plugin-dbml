@@ -1,14 +1,9 @@
-import { readFileSync } from 'node:fs';
-
 import test from 'ava';
 import type { ExecutionContext } from 'ava';
 import { format } from 'prettier';
 
-import * as plugin from '../lib/index.mjs';
-
-const path = new URL('./fixture.dbml', import.meta.url);
-
-const source = readFileSync(path, 'utf8');
+import * as plugin from '../src/index.mts';
+import { readDbmlFixture } from './helper/dbml.mts';
 
 async function pretty(t: ExecutionContext, string: string, options: object) {
   const func1 = (input: string) =>
@@ -27,14 +22,19 @@ async function pretty(t: ExecutionContext, string: string, options: object) {
   t.is(result2, result1);
 }
 
-test('format by filename', pretty, source, { filepath: 'fake.dbml' });
-
-test('format by parser', pretty, source, { parser: 'dbml' });
-
-const text = `
+const source = readDbmlFixture('formatter.dbml');
+const markdown = `
 \`\`\`dbml
 ${source}
 \`\`\`
 `;
 
-test('format in markdown', pretty, text, { filepath: 'fake.md' });
+const cases = [
+  ['format by filename', source, { filepath: 'fake.dbml' }],
+  ['format by parser', source, { parser: 'dbml' }],
+  ['format in markdown', markdown, { filepath: 'fake.md' }],
+] as const;
+
+for (const [name, input, options] of cases) {
+  test(name, pretty, input, options);
+}

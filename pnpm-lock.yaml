@@ -177,8 +177,8 @@ importers:
   .:
     dependencies:
       '@dbml/core':
-        specifier: ^10.3.1
-        version: 10.3.1
+        specifier: ^13.1.0
+        version: 13.1.0
     devDependencies:
       '@bring-it/cli':
         specifier: ^0.11.3
@@ -362,12 +362,12 @@ packages:
     resolution: {integrity: sha512-xp/zbWLXuh2WBxi9tIc+Jep7BAwLu8ETTI8xN68ks10bxOBMISs/jcu9DBEkOeGXLaTKUbA0Y2Ficx/jmmPABg==}
     engines: {node: '>=20'}
 
-  '@dbml/core@10.3.1':
-    resolution: {integrity: sha512-swCpThxQchab6d6wP5gp/UFcArmptyIRFaAEUW8Z8oNrTYluVlh0Ru6AsB44JiA4+lVgNk0yeF1ewuOuFT3ZPA==}
+  '@dbml/core@13.1.0':
+    resolution: {integrity: sha512-3phHxQyRxpiGvsQD5xGhKG+16htd0+Rx0SEiiEjvXHBoFPfOuB09NP4VV1FA0d31/vpasengRfYyVnxcrxJN2g==}
     engines: {node: '>=16'}
 
-  '@dbml/parse@10.3.1':
-    resolution: {integrity: sha512-l2T+RYUpkCxqSlqMnc3YOwJyLDnDDckddG26KO4vwtYGJKIPYautzBi+ypKxEMdLvuNpHN/HkRCteApeZei8TA==}
+  '@dbml/parse@13.1.0':
+    resolution: {integrity: sha512-CZwW5LlTvtN0WA8mC2my/oZjWwF/SqPyPdb/Lt1uAKdsH8ArbPZR0I2BkLf723auAZhTHPXf4JSdOEcnpzGryQ==}
     engines: {node: '>=18'}
 
   '@emnapi/core@1.10.0':
@@ -3063,9 +3063,9 @@ snapshots:
 
   '@cto.af/wtf8@0.0.6': {}
 
-  '@dbml/core@10.3.1':
+  '@dbml/core@13.1.0':
     dependencies:
-      '@dbml/parse': 10.3.1
+      '@dbml/parse': 13.1.0
       antlr4: 4.13.2
       lodash: 4.18.1
       lodash-es: 4.18.1
@@ -3073,7 +3073,7 @@ snapshots:
       parsimmon: 1.18.1
       pluralize: 8.0.0
 
-  '@dbml/parse@10.3.1':
+  '@dbml/parse@13.1.0':
     dependencies:
       lodash-es: 4.18.1
       luxon: 3.7.2

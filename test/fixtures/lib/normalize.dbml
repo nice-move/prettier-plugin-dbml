@@ -1,0 +1,3 @@
+Table t {
+  "column" "integer" [note: 'keep "quoted" text']
+}

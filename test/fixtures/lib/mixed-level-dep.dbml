@@ -1,0 +1,14 @@
+Table raw {
+  id integer
+  amount integer
+}
+
+Table staged {
+  id integer
+  amount integer
+}
+
+Dep mixed {
+  raw -> staged
+  raw.amount -> staged.amount
+}

@@ -1,49 +1,110 @@
 import test from 'ava';
 import { Parser } from '@dbml/core';
 
-import { ast2dbml, createProject, normalize } from '../lib/lib.mjs';
+import { ast2dbml, normalize } from '../src/lib.mts';
+import { readDbmlFixture } from './helper/dbml.mts';
 
-test('createProject', (t) => {
-  t.snapshot(
-    createProject({
-      name: 'project_name',
-      databaseType: 'PostgreSQL',
-      note: 'Description of the project',
-    }),
-  );
-});
+function modulePath(path: string) {
+  return `/module-system/${path}`;
+}
 
 test('normalize', (t) => {
   t.snapshot(
-    normalize(
-      `
-Table t {
-  "column" "integer" [note: 'keep "quoted" text']
-}
-    `.trim(),
-    ),
+    normalize(readDbmlFixture('lib/normalize.dbml').trim()),
+    { formatAsCodeBlock: 'plain' },
+    'normalized DBML',
   );
 });
 
 test('ast2dbml', (t) => {
   const ast = new Parser().parse(
-    `
-      Project project_name {
-        database_type: 'PostgreSQL'
-      }
-
-      Table t as T {
-        "column" "integer" [note: 'keep "quoted" text']
-      }
-
-      Table u {
-        "column" "integer"
-      }
-
-      Ref: T.column < u.column
-    `.trim(),
+    readDbmlFixture('lib/ast2dbml.dbml'),
     'dbmlv2',
   );
 
-  t.snapshot(ast2dbml(ast));
+  t.snapshot(ast2dbml(ast), { formatAsCodeBlock: 'plain' }, 'exported DBML');
+});
+
+test('known lossy DBML syntax', (t) => {
+  const ast = new Parser().parse(
+    readDbmlFixture('lib/known-lossy.dbml'),
+    'dbmlv2',
+  );
+
+  t.snapshot(
+    ast2dbml(ast),
+    { formatAsCodeBlock: 'plain' },
+    'front matter and DiagramView are omitted, TablePartial and enum alias are expanded or dropped, enum record values become null',
+  );
+});
+
+test('mixed-level dependency blocks are rejected', (t) => {
+  const parser = new Parser();
+
+  let diagnostics: { message: string; code: number }[] = [];
+
+  try {
+    parser.parse(readDbmlFixture('lib/mixed-level-dep.dbml'), 'dbmlv2');
+  } catch (error) {
+    if (
+      typeof error !== 'object' ||
+      error === null ||
+      !('diags' in error) ||
+      !Array.isArray(error.diags)
+    ) {
+      throw error;
+    }
+
+    diagnostics = error.diags
+      .filter(
+        (
+          diagnostic: unknown,
+        ): diagnostic is { message: string; code: number } =>
+          typeof diagnostic === 'object' &&
+          diagnostic !== null &&
+          'message' in diagnostic &&
+          typeof diagnostic.message === 'string' &&
+          'code' in diagnostic &&
+          typeof diagnostic.code === 'number',
+      )
+      .map(({ message, code }) => ({ message, code }));
+  }
+
+  t.deepEqual(diagnostics, [
+    {
+      message:
+        'All edges in a Dep block must be at the same level (all table-level or all column-level)',
+      code: 5006,
+    },
+  ]);
+});
+
+test('module system', (t) => {
+  const parser = new Parser();
+
+  const fixtures = [
+    'base.dbml',
+    'shared.dbml',
+    'selected_shared.dbml',
+    'main.dbml',
+    'all.dbml',
+    'schema.dbml',
+  ];
+
+  for (const fixture of fixtures) {
+    parser.setDbmlSource(
+      modulePath(fixture),
+      readDbmlFixture(`module-system/${fixture}`),
+    );
+  }
+
+  for (const [entrypoint, message] of [
+    ['main.dbml', 'selective imports'],
+    ['all.dbml', 'wildcard imports'],
+    ['schema.dbml', 'schema imports'],
+  ] as const) {
+    const ast = parser.parseDbmlProject(modulePath(entrypoint));
+
+    t.snapshot(ast2dbml(ast), { formatAsCodeBlock: 'plain' }, message);
+  }
 });

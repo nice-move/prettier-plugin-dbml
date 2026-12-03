@@ -1,0 +1,13 @@
+Project project_name {
+  database_type: 'PostgreSQL'
+}
+
+Table t as T {
+  "column" "integer" [note: 'keep "quoted" text']
+}
+
+Table u {
+  "column" "integer"
+}
+
+Ref: T.column < u.column

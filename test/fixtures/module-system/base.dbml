@@ -1,0 +1,28 @@
+Enum auth.status {
+  active
+  inactive
+}
+
+TablePartial common_fields {
+  created_at timestamp
+}
+
+Table auth.users {
+  id integer [pk]
+}
+
+Table auth.sessions {
+  id integer [pk]
+}
+
+TableGroup auth_sessions {
+  auth.sessions
+}
+
+Note auth_note {
+  'Shared note'
+}
+
+Metadata Table auth.users {
+  owner: 'base'
+}
