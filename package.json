@@ -1,6 +1,6 @@
 {
   "name": "prettier-plugin-dbml",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "description": "A `prettier` plugin for DBML",
   "license": "MIT",
   "author": {
@@ -36,7 +36,8 @@
     "prepare": "nice-move git hooks",
     "prepublishOnly": "pnpm run lint:staged && pnpm run lint:type && pnpm test && pnpm run build",
     "snapshot": "ava --fail-fast -u",
-    "test": "ava --fail-fast"
+    "test": "ava --fail-fast",
+    "test:coverage": "c8 --extension=.mts --reporter=text --reporter=text-summary --include='src/**/*.mts' --all ava --no-worker-threads --fail-fast"
   },
   "dependencies": {
     "@dbml/core": "^13.1.0"
@@ -46,6 +47,7 @@
     "@bring-it/npm": "^0.9.6",
     "@nice-move/all-in-base": "^0.9.4",
     "ava": "^8.1.0",
+    "c8": "^11.0.0",
     "eslint": "^10.13.0",
     "garou": "^0.9.22",
     "prettier": "~3.9.10",
