@@ -1,17 +1,19 @@
-use {
-  table auth.users as users
-  enum auth.status
-  tablepartial common_fields
-  note auth_note
-  tablegroup auth_sessions
-} from './selected_shared'
+ use   {
+    table auth.users as users
 
-Table local_users {
+  enum auth.status
+     tablepartial common_fields
+
+ note auth_note
+    tablegroup auth_sessions
+ }   from './selected_shared'
+
+Table   local_users   {
   ~common_fields
-  status auth.status
-  user_id integer [ref: > users.id]
+ status auth.status
+    user_id integer [ref: > users.id]
 }
 
-Metadata Table users {
-  owner: 'entrypoint'
+Metadata   Table users   {
+      owner: 'entrypoint'
 }

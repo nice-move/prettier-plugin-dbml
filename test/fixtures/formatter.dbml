@@ -12,27 +12,27 @@ project: 'prettier-plugin-dbml'
   Multi-line comment syntax.
 */
 
-Project project_name {
-  database_type: 'PostgreSQL'
-  Note: '''
+Project    project_name   {
+database_type:     'PostgreSQL'
+Note: '''
     Project description \
     with multiple lines.
     Escaped backslash: \\
-  '''
+'''
 }
 
-Enum v2.job_status as JobStatus {
-  created [note: 'Waiting to be processed']
+Enum   v2.job_status as JobStatus   {
+created [note: 'Waiting to be processed']
   running
-  done
-  failure
+done
+ failure
 }
 
-Enum grade {
-  "A+"
+Enum   grade   {
+"A+"
   "A"
-  "A-"
-  "Not Yet Set"
+"A-"
+   "Not Yet Set"
 }
 
 Enum Status {
@@ -41,9 +41,9 @@ Enum Status {
   pending
 }
 
-TablePartial base_template [headerColor: #ff0000] {
-  id integer [pk, not null, increment]
-  created_at timestamp [default: `now()`]
+TablePartial base_template   [headerColor:  #ff0000]   {
+id integer [pk, not null, increment]
+created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
 }
 
@@ -68,11 +68,11 @@ TablePartial last_value_template {
   shared_value text
 }
 
-Table core.users as U [owner: 'data-team', sla_hours: 24, pii: true, team: "core", adjustment: -1] {
-  ~base_template
+Table   core.users as U   [owner:  'data-team', sla_hours: 24, pii: true, team: "core", adjustment: -1]   {
+~base_template
   ~email_index
-  ~soft_delete_template
-  name varchar [not null, note: 'Full name', classification: 'confidential']
+ ~soft_delete_template
+name varchar [not null, note: 'Full name', classification: 'confidential']
   country_code varchar(2)
   status JobStatus
   status_v2 v2.job_status

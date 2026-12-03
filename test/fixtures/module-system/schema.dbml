@@ -1,1 +1,1 @@
-use { schema auth } from './base'
+ use   { schema auth }   from './base'

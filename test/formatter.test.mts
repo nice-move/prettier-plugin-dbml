@@ -15,6 +15,8 @@ async function pretty(t: ExecutionContext, string: string, options: object) {
 
   const result1 = await func1(string);
 
+  t.not(result1, string, 'formatting should change the unformatted input');
+
   const result2 = await func1(result1);
 
   t.snapshot(result2, 'prettier');
