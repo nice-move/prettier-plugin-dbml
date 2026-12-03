@@ -108,3 +108,11 @@ test('module system', (t) => {
     t.snapshot(ast2dbml(ast), { formatAsCodeBlock: 'plain' }, message);
   }
 });
+
+test('ast2dbml handles AST without aliases', (t) => {
+  const ast = new Parser().parse('Table t {\n  id int\n}', 'dbmlv2');
+
+  delete (ast as { aliases?: unknown }).aliases;
+
+  t.true(ast2dbml(ast).includes('Table t'));
+});
