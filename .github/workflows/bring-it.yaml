@@ -26,6 +26,8 @@ jobs:
       - uses: airkro/bring-it@actions-oidc
         with:
           node-version: ${{ matrix.node }}
+      - run: pnpm run lint:eslint
+      - run: pnpm run test:coverage
 
   publish:
     needs: [test]

@@ -1,0 +1,27 @@
+---
+title: preserved syntax
+---
+
+// keep line comment
+/* keep block comment */
+
+Enum status as Status {
+  active
+}
+
+TablePartial common_fields {
+  id integer
+}
+
+Table users {
+  ~common_fields
+  status Status
+}
+
+Records users(id, status) {
+  1, Status.active
+}
+
+DiagramView all_tables {
+  Tables { * }
+}

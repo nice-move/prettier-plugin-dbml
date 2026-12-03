@@ -29,27 +29,35 @@ prettier --write *.dbml
 
 ## Known Issues
 
-- Comments will be removed.
+Formatting is powered by `@dbml/core`. When formatting through Prettier, most
+syntax dropped by its parser/exporter is restored from the original source,
+with a few limitations:
+
+- `TablePartial` definitions are preserved, but their `~name` references are
+  still inlined into the tables that use them.
+- Only standalone comments at the start of a line are preserved; inline
+  comments are dropped.
+- Preserved blocks are copied back verbatim rather than reformatted.
+- Comments are moved to the top of the file because the parser does not retain
+  their positions.
 
 ## Compatibility Workarounds
 
-The DBML parser and exporter currently have a few limitations that require
-small workarounds in this plugin:
+The parser/exporter needs a small amount of post-processing before the result
+is valid or stable DBML:
 
-- `@dbml/core` resolves table aliases to their original table names when
-  exporting references. The plugin post-processes `Ref` lines to restore the
-  aliases without modifying the parsed AST, which could otherwise affect the
-  table declarations themselves.
-- `ModelExporter` does not include the top-level `Project` block in its DBML
-  output. The plugin rebuilds it from the project name, database type, and
-  note stored in the AST.
-- `ModelExporter` emits quoted identifiers and may omit the space after
-  `Ref:`. The plugin removes quotes around identifiers while preserving quoted
-  string values, and normalizes `Ref:` spacing to keep the output consistent
-  with regular DBML syntax.
-- Line comments are discarded by the DBML parser and are therefore not
-  available in the AST. They cannot be restored by the plugin and are removed
-  during formatting.
+- It quotes every identifier and writes `Ref:` without a following space. The
+  plugin removes quotes around identifiers, keeps quoted string values (such
+  as index names) and backtick expressions untouched, and restores the space
+  after `Ref:`.
+- It resolves table aliases to their original table names in `Ref` lines. The
+  plugin restores aliases with word boundaries so suffix matches such as
+  `users` inside `old_users` are not rewritten.
+- It omits front matter, `TablePartial`, `DiagramView`, enum aliases, and
+  top-level `Records`. The plugin keeps their original text and reattaches it
+  around the exported body, which also avoids exporting enum record values as
+  `null` when formatting through Prettier. Calling `ast2dbml(ast)` directly
+  without the attached source does not apply this restoration.
 
 ## Related
 
