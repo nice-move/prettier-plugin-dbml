@@ -1,6 +1,6 @@
 {
   "name": "prettier-plugin-dbml",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "A `prettier` plugin for DBML",
   "license": "MIT",
   "author": {
