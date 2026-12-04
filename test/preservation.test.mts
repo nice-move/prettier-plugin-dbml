@@ -103,3 +103,20 @@ test('does not duplicate comments inside front matter', async (t) => {
   t.is(output.match(/\/\/ front matter comment/g)?.length ?? 0, 1);
   t.is(await formatDbml(output), output);
 });
+
+test('keeps a comment immediately after front matter', async (t) => {
+  const input = [
+    '---',
+    'title: tight',
+    '---',
+    '// tight comment',
+    'Table t {',
+    '  id int',
+    '}',
+    '',
+  ].join('\n');
+  const output = await formatDbml(input);
+
+  t.true(output.includes('// tight comment'));
+  t.is(await formatDbml(output), output);
+});

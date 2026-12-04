@@ -23,7 +23,9 @@ type DbmlAst = Database & {
 
 const quotedToken =
   /'''[\s\S]*?'''|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"/g;
-const quotedIdentifier = /^"\w+"$/;
+const commentToken = /\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+const identifier = /^[\p{L}\p{N}_]+$/u;
+const quotedIdentifier = /^"[\p{L}\p{N}_]+"$/u;
 const settingName = /(?:^|[\s[,])[\w-]+:\s*$/;
 const topRecords = /^Records[ \t]/;
 const enumHeader = /^Enum[ \t]+/;
@@ -47,6 +49,12 @@ export function normalizeSource(data: string) {
   return data.replace(/^\u{FEFF}/u, '').replaceAll(/\r\n?/g, '\n');
 }
 
+function maskComments(text: string) {
+  return text.replaceAll(commentToken, (match) =>
+    match.replaceAll(/[^\n]/g, ' '),
+  );
+}
+
 export function normalize(data: string) {
   let cursor = 0;
   let bracketDepth = 0;
@@ -55,7 +63,7 @@ export function normalize(data: string) {
   return data.replaceAll(
     quotedToken,
     (match: string, offset: number, source: string) => {
-      const gap = source.slice(cursor, offset);
+      const gap = maskComments(source.slice(cursor, offset));
 
       bracketDepth = Math.max(0, bracketDepth + bracketDelta(gap));
       isSetting = settingName.test(gap) && bracketDepth > 0;
@@ -69,7 +77,7 @@ export function normalize(data: string) {
 }
 
 function normalizeIdentifier(name: string) {
-  return /^\w+$/.test(name) ? name : `"${name}"`;
+  return identifier.test(name) ? name : `"${name}"`;
 }
 
 function escapeRegExp(value: string) {
@@ -90,7 +98,7 @@ function tokenRange(token?: SourceToken) {
   const end = token?.end?.offset;
 
   return typeof start === 'number' && typeof end === 'number'
-    ? ([start, end] as const)
+    ? ([start, end + 1] as const)
     : undefined;
 }
 
@@ -118,7 +126,7 @@ function preservedBlocks(source: string, ast: DbmlAst) {
     .filter((match) => {
       const index = match.index ?? -1;
 
-      return ranges.every(([start, end]) => index < start || index > end);
+      return ranges.every(([start, end]) => index < start || index >= end);
     })
     .map((match) => {
       const index = match.index ?? 0;

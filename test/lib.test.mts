@@ -109,6 +109,18 @@ test('module system', (t) => {
   }
 });
 
+test('normalize ignores brackets inside comments', (t) => {
+  const input = 'Table t {\n  x text // ]\n  y text [team: "core"]\n}\n';
+
+  t.true(normalize(input).includes('[team: "core"]'));
+});
+
+test('normalize supports Unicode identifiers', (t) => {
+  const input = 'Table "订单" {\n  "café" text\n}\n';
+
+  t.is(normalize(input), 'Table 订单 {\n  café text\n}\n');
+});
+
 test('ast2dbml handles AST without aliases', (t) => {
   const ast = new Parser().parse('Table t {\n  id int\n}', 'dbmlv2');
 
