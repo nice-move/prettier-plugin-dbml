@@ -1,15 +1,6 @@
 import test from 'ava';
-import { format } from 'prettier';
 
-import * as plugin from '../src/index.mts';
-
-async function formatDbml(input: string) {
-  return format(input, {
-    parser: 'dbml',
-    // @ts-expect-error -----------------
-    plugins: [plugin],
-  });
-}
+import { formatDbml } from './helper/prettier.mts';
 
 const cases = [
   {

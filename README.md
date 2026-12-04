@@ -56,8 +56,9 @@ is valid or stable DBML:
 - It omits front matter, `TablePartial`, `DiagramView`, enum aliases, and
   top-level `Records`. The plugin keeps their original text and reattaches it
   around the exported body, which also avoids exporting enum record values as
-  `null` when formatting through Prettier. Calling `ast2dbml(ast)` directly
-  without the attached source does not apply this restoration.
+  `null` when formatting through Prettier. Direct calls can pass the source as
+  `ast2dbml(ast, { source })`; otherwise `ast.source` is used when present.
+  BOM and CRLF in the provided source are normalized automatically.
 
 ## Related
 

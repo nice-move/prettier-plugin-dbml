@@ -1,9 +1,9 @@
 import { Parser } from '@dbml/core';
 import type { Database } from '@dbml/core';
 import type { AstPath } from 'prettier';
-import { ast2dbml } from './lib.mts';
+import { ast2dbml, normalizeSource } from './lib.mts';
 
-export { ast2dbml, normalize } from './lib.mts';
+export { ast2dbml, normalize, normalizeSource } from './lib.mts';
 
 const name = 'dbml';
 
@@ -21,7 +21,7 @@ export const parsers = {
   [name]: {
     astFormat: name,
     parse: (data: string) => {
-      const source = data.replace(/^\u{FEFF}/u, '').replaceAll(/\r\n?/g, '\n');
+      const source = normalizeSource(data);
       const ast = new Parser().parse(source, 'dbmlv2');
 
       (ast as Database & { source?: string }).source = source;

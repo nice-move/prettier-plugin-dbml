@@ -1,17 +1,9 @@
 import test from 'ava';
 import { Parser } from '@dbml/core';
-import { format } from 'prettier';
 
 import * as plugin from '../src/index.mts';
 import { readDbmlFixture } from './helper/dbml.mts';
-
-async function formatDbml(input: string) {
-  return format(input, {
-    parser: 'dbml',
-    // @ts-expect-error -----------------
-    plugins: [plugin],
-  });
-}
+import { formatDbml } from './helper/prettier.mts';
 
 test('preserves syntax dropped by @dbml/core', async (t) => {
   const expected = await formatDbml(readDbmlFixture('preserved.dbml'));
@@ -51,14 +43,20 @@ Table t {
   t.is(await formatDbml(output), output);
 });
 
-test('restores source-only syntax only when source is attached', (t) => {
+test('restores source-only syntax through options', (t) => {
   const source = readDbmlFixture('preserved.dbml');
   const ast = new Parser().parse(source, 'dbmlv2');
   const withoutSource = plugin.ast2dbml(ast);
 
   t.false(withoutSource.includes('title: preserved syntax'));
+  t.true(plugin.ast2dbml(ast, { source }).includes('title: preserved syntax'));
+});
 
-  Object.assign(ast, { source });
+test('normalizes source passed directly to ast2dbml', (t) => {
+  const source = readDbmlFixture('preserved.dbml');
+  const ast = new Parser().parse(source, 'dbmlv2');
+  const rawSource = `\u{FEFF}${source.replaceAll('\n', '\r\n')}`;
+  const output = plugin.ast2dbml(ast, { source: rawSource });
 
-  t.true(plugin.ast2dbml(ast).includes('title: preserved syntax'));
+  t.true(output.startsWith('---\ntitle: preserved syntax\n---'));
 });

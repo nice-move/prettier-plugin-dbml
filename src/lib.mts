@@ -26,20 +26,39 @@ const quotedToken =
 const quotedIdentifier = /^"\w+"$/;
 const settingName = /(?:^|[\s[,])[\w-]+:\s*$/;
 
-function isSettingValue(source: string, offset: number) {
-  const before = source.slice(0, offset);
+function bracketDelta(text: string) {
+  let delta = 0;
 
-  return (
-    before.lastIndexOf('[') > before.lastIndexOf(']') &&
-    settingName.test(before)
-  );
+  for (const char of text) {
+    if (char === '[') {
+      delta += 1;
+    } else if (char === ']') {
+      delta -= 1;
+    }
+  }
+
+  return delta;
+}
+
+export function normalizeSource(data: string) {
+  return data.replace(/^\u{FEFF}/u, '').replaceAll(/\r\n?/g, '\n');
 }
 
 export function normalize(data: string) {
+  let cursor = 0;
+  let bracketDepth = 0;
+  let isSetting = false;
+
   return data.replaceAll(
     quotedToken,
     (match: string, offset: number, source: string) => {
-      return !quotedIdentifier.test(match) || isSettingValue(source, offset)
+      const gap = source.slice(cursor, offset);
+
+      bracketDepth = Math.max(0, bracketDepth + bracketDelta(gap));
+      isSetting = settingName.test(gap) && bracketDepth > 0;
+      cursor = offset + match.length;
+
+      return isSetting || !quotedIdentifier.test(match)
         ? match
         : match.slice(1, -1);
     },
@@ -119,22 +138,51 @@ function preservedBlocks(source: string, ast: DbmlAst) {
   };
 }
 
-function removeExportedRecords(data: string, ast: DbmlAst) {
-  const { source } = ast;
+function hasTopLevelRecords(ast: DbmlAst, source: string) {
+  return (ast.records ?? []).some(({ token }) =>
+    /^Records[ \t]/.test(sliceSource(source, token)),
+  );
+}
 
-  if (!source) {
+function removeExportedRecords(data: string, ast: DbmlAst, source?: string) {
+  if (!source || !hasTopLevelRecords(ast, source)) {
     return data;
   }
 
-  const hasRecords = (ast.records ?? []).some(({ token }) =>
-    sliceSource(source, token).startsWith('Records '),
-  );
+  const output: string[] = [];
+  let isSkipping = false;
 
-  return (
-    (hasRecords &&
-      data.replaceAll(/^Records [^\n]*\{\n(?:[^\n]*\n)*?\}\n?/gm, '')) ||
-    data
-  );
+  for (const line of data.split('\n')) {
+    if (!isSkipping && /^Records[ \t]/.test(line)) {
+      isSkipping = true;
+    } else if (isSkipping) {
+      if (line.trim() === '}') {
+        isSkipping = false;
+      }
+    } else {
+      output.push(line);
+    }
+  }
+
+  return output.join('\n');
+}
+
+function enumAliasFromLine(line: string) {
+  if (!line.startsWith('Enum ')) {
+    return undefined;
+  }
+
+  const header = line.replace(/[ \t]*\{$/, '');
+  const separator = header.indexOf(' as ');
+
+  if (separator === -1) {
+    return undefined;
+  }
+
+  const enumName = normalize(header.slice(5, separator).trim());
+  const alias = header.slice(separator + 4).trim();
+
+  return enumName && alias ? ([enumName, alias] as const) : undefined;
 }
 
 function restoreEnumAliases(data: string, source?: string) {
@@ -144,11 +192,11 @@ function restoreEnumAliases(data: string, source?: string) {
 
   const aliases = new Map<string, string>();
 
-  for (const [, enumName, alias] of source.matchAll(
-    /^Enum\s+(\S+)\s+as\s+(\S+)/gm,
-  )) {
-    if (enumName && alias) {
-      aliases.set(normalize(enumName), alias);
+  for (const line of source.split('\n')) {
+    const parsed = enumAliasFromLine(line);
+
+    if (parsed) {
+      aliases.set(...parsed);
     }
   }
 
@@ -156,18 +204,26 @@ function restoreEnumAliases(data: string, source?: string) {
     return data;
   }
 
-  return data.replaceAll(/^Enum (.+)\{$/gm, (line: string, rawName: string) => {
-    const alias = aliases.get(normalize(rawName.trim()));
+  return data
+    .split('\n')
+    .map((line) => {
+      if (
+        !line.startsWith('Enum ') ||
+        !line.endsWith('{') ||
+        line.includes(' as ')
+      ) {
+        return line;
+      }
 
-    return alias && !/\s+as\s+/.test(line)
-      ? line.replace(/\s*\{$/, () => ` as ${alias} {`)
-      : line;
-  });
+      const enumName = normalize(line.slice(5, -1).trim());
+      const alias = aliases.get(enumName);
+
+      return alias ? `${line.slice(0, -1).trimEnd()} as ${alias} {` : line;
+    })
+    .join('\n');
 }
 
-function restorePreservedSyntax(data: string, ast: DbmlAst) {
-  const { source } = ast;
-
+function restorePreservedSyntax(data: string, ast: DbmlAst, source?: string) {
   if (!source) {
     return data;
   }
@@ -227,7 +283,9 @@ function restoreAliases(data: string, ast: DbmlAst) {
   );
 }
 
-export function ast2dbml(ast: DbmlAst) {
+export function ast2dbml(ast: DbmlAst, options: { source?: string } = {}) {
+  const rawSource = options.source ?? ast.source;
+  const source = rawSource ? normalizeSource(rawSource) : undefined;
   const exportedBody = ModelExporter.export(ast, 'dbml', {
     isNormalized: true,
   });
@@ -237,10 +295,10 @@ export function ast2dbml(ast: DbmlAst) {
     '$1$2: $3',
   );
   const aliasedBody = restoreAliases(
-    removeExportedRecords(formattedBody, ast),
+    removeExportedRecords(formattedBody, ast, source),
     ast,
   );
-  const enumBody = restoreEnumAliases(aliasedBody, ast.source);
+  const enumBody = restoreEnumAliases(aliasedBody, source);
 
-  return restorePreservedSyntax(enumBody, ast);
+  return restorePreservedSyntax(enumBody, ast, source);
 }

@@ -1,23 +1,16 @@
 import test from 'ava';
 import type { ExecutionContext } from 'ava';
-import { format } from 'prettier';
+import type { Options } from 'prettier';
 
-import * as plugin from '../src/index.mts';
 import { readDbmlFixture } from './helper/dbml.mts';
+import { formatDbml } from './helper/prettier.mts';
 
-async function pretty(t: ExecutionContext, string: string, options: object) {
-  const func1 = (input: string) =>
-    format(input, {
-      // @ts-expect-error -----------------
-      plugins: [plugin],
-      ...options,
-    });
-
-  const result1 = await func1(string);
+async function pretty(t: ExecutionContext, string: string, options: Options) {
+  const result1 = await formatDbml(string, options);
 
   t.not(result1, string, 'formatting should change the unformatted input');
 
-  const result2 = await func1(result1);
+  const result2 = await formatDbml(result1, options);
 
   t.snapshot(result2, 'prettier');
 

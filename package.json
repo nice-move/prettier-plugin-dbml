@@ -43,8 +43,8 @@
     "prepare": "nice-move git hooks",
     "prepublishOnly": "pnpm run lint:eslint && pnpm run lint:staged && pnpm run lint:type && pnpm test && pnpm run build",
     "snapshot": "ava --fail-fast -u",
-    "test": "ava --fail-fast",
-    "test:coverage": "c8 --extension=.mts --reporter=text --reporter=text-summary --include='src/**/*.mts' --all --check-coverage --statements 90 --branches 85 --functions 90 --lines 90 ava --no-worker-threads --fail-fast"
+    "test": "ava",
+    "test:coverage": "c8 --extension=.mts --reporter=text --reporter=text-summary --include='src/**/*.mts' --all --check-coverage --statements 90 --branches 85 --functions 90 --lines 90 ava --no-worker-threads"
   },
   "dependencies": {
     "@dbml/core": "^13.1.0"
