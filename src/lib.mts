@@ -25,6 +25,9 @@ const quotedToken =
   /'''[\s\S]*?'''|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"/g;
 const quotedIdentifier = /^"\w+"$/;
 const settingName = /(?:^|[\s[,])[\w-]+:\s*$/;
+const topRecords = /^Records[ \t]/;
+const enumHeader = /^Enum[ \t]+/;
+const openingBrace = /\{[ \t]*$/;
 
 function bracketDelta(text: string) {
   let delta = 0;
@@ -92,15 +95,21 @@ function tokenRange(token?: SourceToken) {
 }
 
 function preservedBlocks(source: string, ast: DbmlAst) {
-  const frontMatter =
-    /^---\n[\s\S]*?\n---(?:\n|$)/.exec(source)?.[0].trim() ?? '';
-  const ranges = [
+  const frontMatterMatch = /^---\n[\s\S]*?\n---(?:\n|$)/.exec(source);
+  const frontMatter = frontMatterMatch?.[0].trim() ?? '';
+  const frontMatterRange = frontMatterMatch
+    ? ([0, frontMatterMatch[0].length] as const)
+    : undefined;
+  const tokenRanges = [
     ...(ast.tablePartials ?? []),
     ...(ast.diagramViews ?? []),
     ...(ast.records ?? []),
   ]
     .map(({ token }) => tokenRange(token))
     .filter((range): range is readonly [number, number] => range !== undefined);
+  const ranges = frontMatterRange
+    ? [frontMatterRange, ...tokenRanges]
+    : tokenRanges;
   const maskedSource = source.replaceAll(quotedToken, (match) =>
     match.replaceAll(/[^\n]/g, ' '),
   );
@@ -126,7 +135,7 @@ function preservedBlocks(source: string, ast: DbmlAst) {
     .filter((block): block is string => block.length > 0);
   const records = (ast.records ?? [])
     .map(({ token }) => slice(token))
-    .filter((block) => block.startsWith('Records '));
+    .filter((block) => topRecords.test(block));
 
   return {
     prefix: [frontMatter, ...comments, ...partials].filter(
@@ -140,7 +149,7 @@ function preservedBlocks(source: string, ast: DbmlAst) {
 
 function hasTopLevelRecords(ast: DbmlAst, source: string) {
   return (ast.records ?? []).some(({ token }) =>
-    /^Records[ \t]/.test(sliceSource(source, token)),
+    topRecords.test(sliceSource(source, token)),
   );
 }
 
@@ -153,7 +162,7 @@ function removeExportedRecords(data: string, ast: DbmlAst, source?: string) {
   let isSkipping = false;
 
   for (const line of data.split('\n')) {
-    if (!isSkipping && /^Records[ \t]/.test(line)) {
+    if (!isSkipping && topRecords.test(line)) {
       isSkipping = true;
     } else if (isSkipping) {
       if (line.trim() === '}') {
@@ -168,19 +177,23 @@ function removeExportedRecords(data: string, ast: DbmlAst, source?: string) {
 }
 
 function enumAliasFromLine(line: string) {
-  if (!line.startsWith('Enum ')) {
+  if (!enumHeader.test(line)) {
     return undefined;
   }
 
-  const header = line.replace(/[ \t]*\{$/, '');
-  const separator = header.indexOf(' as ');
+  const header = line.replace(openingBrace, '');
+  const parts = header.split(/[ \t]+/);
+  const separator = parts.indexOf('as');
 
-  if (separator === -1) {
+  if (separator < 2 || separator === parts.length - 1) {
     return undefined;
   }
 
-  const enumName = normalize(header.slice(5, separator).trim());
-  const alias = header.slice(separator + 4).trim();
+  const enumName = normalize(parts.slice(1, separator).join(' '));
+  const alias = parts
+    .slice(separator + 1)
+    .join(' ')
+    .trim();
 
   return enumName && alias ? ([enumName, alias] as const) : undefined;
 }
@@ -208,17 +221,18 @@ function restoreEnumAliases(data: string, source?: string) {
     .split('\n')
     .map((line) => {
       if (
-        !line.startsWith('Enum ') ||
-        !line.endsWith('{') ||
-        line.includes(' as ')
+        !enumHeader.test(line) ||
+        !openingBrace.test(line) ||
+        line.split(/[ \t]+/).includes('as')
       ) {
         return line;
       }
 
-      const enumName = normalize(line.slice(5, -1).trim());
+      const header = line.replace(openingBrace, '');
+      const enumName = normalize(header.replace(enumHeader, '').trim());
       const alias = aliases.get(enumName);
 
-      return alias ? `${line.slice(0, -1).trimEnd()} as ${alias} {` : line;
+      return alias ? `${header.trimEnd()} as ${alias} {` : line;
     })
     .join('\n');
 }

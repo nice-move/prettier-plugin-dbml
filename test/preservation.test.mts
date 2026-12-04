@@ -60,3 +60,46 @@ test('normalizes source passed directly to ast2dbml', (t) => {
 
   t.true(output.startsWith('---\ntitle: preserved syntax\n---'));
 });
+
+test('preserves tab and repeated whitespace around preserved syntax', async (t) => {
+  const input = [
+    'Enum\tstatus   as   Status {',
+    '  active',
+    '}',
+    '',
+    'Table users {',
+    '  id int',
+    '  status Status',
+    '}',
+    '',
+    'Records\tusers(id, status) {',
+    '  1, Status.active',
+    '}',
+    '',
+  ].join('\n');
+  const output = await formatDbml(input);
+
+  t.regex(output, /Enum status as Status \{/);
+  t.regex(output, /Records\tusers\(id, status\) \{/);
+  t.false(output.includes('1, null'));
+  t.is(output.match(/Records[ \t]users\(/g)?.length ?? 0, 1);
+  t.is(await formatDbml(output), output);
+});
+
+test('does not duplicate comments inside front matter', async (t) => {
+  const input = [
+    '---',
+    'title: // not a comment',
+    '// front matter comment',
+    '---',
+    '',
+    'Table t {',
+    '  id int',
+    '}',
+    '',
+  ].join('\n');
+  const output = await formatDbml(input);
+
+  t.is(output.match(/\/\/ front matter comment/g)?.length ?? 0, 1);
+  t.is(await formatDbml(output), output);
+});
