@@ -127,6 +127,14 @@ test('normalize preserves quoted tokens inside comments', (t) => {
   t.is(normalize(input), input);
 });
 
+test('normalize preserves quoted tokens inside block comments', (t) => {
+  const input =
+    'Table t {\n  /* [x] "id" must be unique */\n  y text [team: "core"]\n}\n';
+
+  t.true(normalize(input).includes('/* [x] "id" must be unique */'));
+  t.true(normalize(input).includes('[team: "core"]'));
+});
+
 test('normalize supports Unicode setting names', (t) => {
   const input = 'Table t {\n  x text [备注: "值"]\n}\n';
 

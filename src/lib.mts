@@ -112,7 +112,7 @@ function tokenRange(token?: SourceToken) {
 }
 
 function preservedBlocks(source: string, ast: DbmlAst) {
-  const frontMatterMatch = /^---\n[\s\S]*?\n---(?:\n|$)/.exec(source);
+  const frontMatterMatch = /^---\n(?:[^\n]*\n)*?---(?:\n|$)/.exec(source);
   const frontMatter = frontMatterMatch?.[0].trim() ?? '';
   const frontMatterRange = frontMatterMatch
     ? ([0, frontMatterMatch[0].length] as const)
@@ -179,10 +179,12 @@ function removeExportedRecords(data: string, ast: DbmlAst, source?: string) {
   let isSkipping = false;
 
   for (const line of data.split('\n')) {
-    if (!isSkipping && topRecords.test(line)) {
+    const cleanLine = maskComments(line).trimEnd();
+
+    if (!isSkipping && topRecords.test(cleanLine)) {
       isSkipping = true;
     } else if (isSkipping) {
-      if (line.trim() === '}') {
+      if (cleanLine.trim() === '}') {
         isSkipping = false;
       }
     } else {

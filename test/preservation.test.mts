@@ -144,3 +144,11 @@ test('preserves lowercase keywords and trailing alias comments', async (t) => {
   t.false(output.includes('1, null'));
   t.is(await formatDbml(output), output);
 });
+
+test('preserves empty front matter', async (t) => {
+  const input = '---\n---\n\nTable t {\n  id int\n}\n';
+  const output = await formatDbml(input);
+
+  t.true(output.startsWith('---\n---'));
+  t.is(await formatDbml(output), output);
+});
