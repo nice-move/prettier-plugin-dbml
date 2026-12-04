@@ -120,3 +120,27 @@ test('keeps a comment immediately after front matter', async (t) => {
   t.true(output.includes('// tight comment'));
   t.is(await formatDbml(output), output);
 });
+
+test('preserves lowercase keywords and trailing alias comments', async (t) => {
+  const input = [
+    'enum status AS Status { // note',
+    '  active',
+    '}',
+    '',
+    'Table users {',
+    '  id int',
+    '  status Status',
+    '}',
+    '',
+    'records users(id, status) {',
+    '  1, Status.active',
+    '}',
+    '',
+  ].join('\n');
+  const output = await formatDbml(input);
+
+  t.true(output.includes('Enum status as Status {'));
+  t.true(output.includes('1, Status.active'));
+  t.false(output.includes('1, null'));
+  t.is(await formatDbml(output), output);
+});

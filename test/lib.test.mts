@@ -121,6 +121,18 @@ test('normalize supports Unicode identifiers', (t) => {
   t.is(normalize(input), 'Table 订单 {\n  café text\n}\n');
 });
 
+test('normalize preserves quoted tokens inside comments', (t) => {
+  const input = 'TablePartial p {\n  // "id" must be unique\n  id int\n}\n';
+
+  t.is(normalize(input), input);
+});
+
+test('normalize supports Unicode setting names', (t) => {
+  const input = 'Table t {\n  x text [备注: "值"]\n}\n';
+
+  t.true(normalize(input).includes('[备注: "值"]'));
+});
+
 test('ast2dbml handles AST without aliases', (t) => {
   const ast = new Parser().parse('Table t {\n  id int\n}', 'dbmlv2');
 

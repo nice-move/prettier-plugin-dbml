@@ -26,9 +26,9 @@ const quotedToken =
 const commentToken = /\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
 const identifier = /^[\p{L}\p{N}_]+$/u;
 const quotedIdentifier = /^"[\p{L}\p{N}_]+"$/u;
-const settingName = /(?:^|[\s[,])[\w-]+:\s*$/;
-const topRecords = /^Records[ \t]/;
-const enumHeader = /^Enum[ \t]+/;
+const settingName = /(?:^|[\s[,])[\p{L}\p{N}_-]+:\s*$/u;
+const topRecords = /^Records[ \t][^\n(]+\(/i;
+const enumHeader = /^Enum[ \t]+/i;
 const openingBrace = /\{[ \t]*$/;
 
 function bracketDelta(text: string) {
@@ -55,7 +55,12 @@ function maskComments(text: string) {
   );
 }
 
+function markComments(text: string) {
+  return text.replaceAll(commentToken, (match) => '\u{0}'.repeat(match.length));
+}
+
 export function normalize(data: string) {
+  const comments = markComments(data);
   let cursor = 0;
   let bracketDepth = 0;
   let isSetting = false;
@@ -68,6 +73,10 @@ export function normalize(data: string) {
       bracketDepth = Math.max(0, bracketDepth + bracketDelta(gap));
       isSetting = settingName.test(gap) && bracketDepth > 0;
       cursor = offset + match.length;
+
+      if (comments[offset] === '\u{0}') {
+        return match;
+      }
 
       return isSetting || !quotedIdentifier.test(match)
         ? match
@@ -184,14 +193,20 @@ function removeExportedRecords(data: string, ast: DbmlAst, source?: string) {
   return output.join('\n');
 }
 
+function isAsKeyword(part: string) {
+  return part.toLowerCase() === 'as';
+}
+
 function enumAliasFromLine(line: string) {
-  if (!enumHeader.test(line)) {
+  const cleanLine = maskComments(line).trimEnd();
+
+  if (!enumHeader.test(cleanLine)) {
     return undefined;
   }
 
-  const header = line.replace(openingBrace, '');
+  const header = cleanLine.replace(openingBrace, '');
   const parts = header.split(/[ \t]+/);
-  const separator = parts.indexOf('as');
+  const separator = parts.findIndex((part) => isAsKeyword(part));
 
   if (separator < 2 || separator === parts.length - 1) {
     return undefined;
@@ -228,15 +243,17 @@ function restoreEnumAliases(data: string, source?: string) {
   return data
     .split('\n')
     .map((line) => {
+      const cleanLine = maskComments(line).trimEnd();
+
       if (
-        !enumHeader.test(line) ||
-        !openingBrace.test(line) ||
-        line.split(/[ \t]+/).includes('as')
+        !enumHeader.test(cleanLine) ||
+        !openingBrace.test(cleanLine) ||
+        cleanLine.split(/[ \t]+/).some((part) => isAsKeyword(part))
       ) {
         return line;
       }
 
-      const header = line.replace(openingBrace, '');
+      const header = cleanLine.replace(openingBrace, '');
       const enumName = normalize(header.replace(enumHeader, '').trim());
       const alias = aliases.get(enumName);
 
